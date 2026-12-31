@@ -11,8 +11,7 @@ def send_email(message: str, subject: str = "Digital Twin Notification"):
 
     if not gmail_address or not gmail_app_password:
         raise ValueError(
-            "Missing GMAIL_ADDRESS or GMAIL_APP_PASSWORD in environment. "
-            "Ensure load_dotenv(override=True) runs before sending email."
+            "Missing GMAIL_ADDRESS or GMAIL_APP_PASSWORD in environment."
         )
 
     print(f"Sending email: {subject} - {message}", flush=True)
@@ -22,7 +21,7 @@ def send_email(message: str, subject: str = "Digital Twin Notification"):
     msg["Subject"] = subject
     msg.set_content(message)
 
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15) as server:
         server.login(gmail_address, gmail_app_password)
         server.send_message(msg)
         
@@ -35,7 +34,7 @@ def record_user_details(email, name="Name not provided", notes="not provided"):
     return "OK"
 
 def record_unknown_question(question):
-    send_email(f"Recording {question} asked that I coudn't answer", subject="Unknown Question Recorded")
+    send_email(f"Recording {question} asked that I couldn't answer", subject="Unknown Question Recorded")
     return "OK"
 
 record_user_details_json = {
@@ -59,7 +58,7 @@ record_unknown_question_json = {
     "parameters": {
         "type": "object",
         "properties": {
-            "question": {"type": "string", "description": "The question that coudn't be answered"}
+            "question": {"type": "string", "description": "The question that couldn't be answered"}
         },
         "required": ["question"],
         "additionalProperties": False
@@ -72,8 +71,8 @@ tools = [
 ]
 
 TOOL_FUNCTIONS = {
-    "record_user_details_json": record_user_details_json,
-    "record_unknown_question_json": record_unknown_question_json,
+    "record_user_details": record_user_details,
+    "record_unknown_question": record_unknown_question,
 }
 
 def handle_tool_call(tool_calls):
@@ -81,20 +80,27 @@ def handle_tool_call(tool_calls):
     for tool_call in tool_calls:
         tool_name = tool_call["name"]
         arguments = json.loads(tool_call["args"] or "{}")
-        
+
         # flush True to output immediately (useful for real-time logging like in Gradio)
         print(f"Tool called: {tool_name} with args: {arguments}", flush=True)
-        
-        tool = globals().get(tool_name)
-        
-        result = tool(**arguments) if tool else "No tool found"
+
+        tool = TOOL_FUNCTIONS.get(tool_name)
+        if not tool:
+            result = f"Error: unknown tool '{tool_name}'"
+        else:
+            try:
+                result = tool(**arguments)
+            except Exception as exc:
+                print(f"Tool '{tool_name}' failed: {exc}", flush=True)
+                result = f"Error executing tool '{tool_name}': {exc}"
+
         results.append({
             "type": "function_result",
             "call_id": tool_call["id"],
             "name": tool_name,
             "result": result,
         })
-        
+
     return results
     
     

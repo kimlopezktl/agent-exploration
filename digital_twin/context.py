@@ -1,15 +1,18 @@
+from pathlib import Path
 from pypdf import PdfReader
 
+TWIN_DIR = Path(__file__).resolve().parent / "twin"
+
 # Load Profile.pdf
-reader = PdfReader("twin/Profile.pdf")
+reader = PdfReader(TWIN_DIR / "Profile.pdf")
 linkedin = ""
 for page in reader.pages:
     text = page.extract_text()
     if text:
         linkedin += text
-        
+
 # read summary text
-with open("twin/summary.txt", "r") as file:
+with open(TWIN_DIR / "summary.txt", "r", encoding="utf-8") as file:
     summary_text = file.read()
     
 
